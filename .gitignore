@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.mekiki-data/
+.another-meeting/
+meeting.json
+.DS_Store
