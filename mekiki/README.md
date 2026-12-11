@@ -3,8 +3,8 @@
 Mekiki is a local meeting page for decisions that need human judgment: overview, one question per page, summary, and close. Choose options, add notes, and close the meeting to freeze its questions and answers into a record. Requires Python 3.10+ and a browser; no extra packages, paid services, or accounts are needed. After starting the server, open http://127.0.0.1:8871/ in your browser.
 
 ```sh
-git clone https://github.com/misterkidult/mekiki.git
-cd mekiki
+git clone https://github.com/misterkidult/agent-kit.git
+cd agent-kit/mekiki
 python3 serve.py --port 8871
 ```
 
@@ -14,15 +14,15 @@ python3 serve.py --port 8871
 
 需要 Python 3.10 以上與瀏覽器。沒有第三方套件、付費服務或帳號設定。
 
-下載本 repo 並進入資料夾，不需要安裝 Python 套件：
+下載 agent-kit 並進入 `mekiki/` 資料夾，不需要安裝 Python 套件：
 
 ```sh
-git clone https://github.com/misterkidult/mekiki.git && cd mekiki
+git clone https://github.com/misterkidult/agent-kit.git && cd agent-kit/mekiki
 ```
 
 ## 跑最小範例
 
-在 repo 根目錄執行：
+在 `mekiki/` 資料夾執行：
 
 ```sh
 python3 serve.py --port 8871
