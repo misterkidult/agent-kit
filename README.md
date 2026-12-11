@@ -1,5 +1,13 @@
 # Tomodachi
 
+Tomodachi is a local background agent for a single user. An event inbox, timers, and Markdown work orders wake work, and results enter an outbox. Requires macOS and Python 3.11+; the minimal example uses only the standard library and needs no model account or paid services.
+
+```sh
+git clone https://github.com/misterkidult/tomodachi-core.git
+cd tomodachi-core
+python3 examples/minimal.py
+```
+
 一套只服務一位使用者的本機背景 agent：事件收件匣、計時器與 Markdown 作業單喚醒工作，結果進入送出佇列。HTTP 服務只監聽 `127.0.0.1`，沒有登入或多人權限。
 
 ## 安裝
@@ -7,12 +15,10 @@
 需要 macOS 與 Python 3.11 以上。核心與最小範例只用 Python 標準函式庫，不需要安裝 Python 套件。
 
 ```bash
-git clone <repository-url> tomodachi-core
+git clone https://github.com/misterkidult/tomodachi-core.git
 cd tomodachi-core
 cp settings.example.json settings.json
 ```
-
-把 `<repository-url>` 換成這個程式庫的 Git clone 網址。private 程式庫需要先取得存取權。
 
 ## 跑最小範例
 
