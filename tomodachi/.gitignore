@@ -1,0 +1,7 @@
+memory/
+work/
+state.db
+state.lock
+*.log
+__pycache__/
+settings.json
