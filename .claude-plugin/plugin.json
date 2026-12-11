@@ -1,0 +1,9 @@
+{
+  "name": "nakama",
+  "version": "0.1.0",
+  "description": "Nakama：管理者與船員的分工協定，搭配離線工作單檢查工具",
+  "license": "MIT",
+  "author": {
+    "name": "Nakama contributors"
+  }
+}

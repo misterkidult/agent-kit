@@ -1,0 +1,12 @@
+[
+  {
+    "title": "整理範例文件",
+    "owner": "crew",
+    "done_when": "README 說明安裝與最小範例",
+    "status": "待做",
+    "next_step": "閱讀 README 並核對範例",
+    "return_to": "manager",
+    "result": "",
+    "door": ""
+  }
+]
