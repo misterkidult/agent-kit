@@ -51,6 +51,22 @@ class CoreTest(unittest.TestCase):
         self.assertNotIn("Herdr", prompt)
         self.assertNotIn("/Users/", prompt)
 
+    def test_runtime_root_defaults_outside_code_repo(self):
+        self.assertNotEqual(agent.ROOT.resolve(), agent.CODE_ROOT.resolve())
+
+    def test_aom_data_root_env_separates_runtime_files(self):
+        import json, os, subprocess, sys
+        with tempfile.TemporaryDirectory() as data_dir:
+            env = {**os.environ, "AOM_DATA_ROOT": data_dir, "PYTHONDONTWRITEBYTECODE": "1"}
+            code = "import agent, json; print(json.dumps({'root': str(agent.ROOT), 'db': str(agent.DB), 'mem': str(agent.MEM), 'code': str(agent.CODE_ROOT)}))"
+            res = subprocess.run([sys.executable, "-c", code], cwd=agent.CODE_ROOT, env=env,
+                                 capture_output=True, text=True, check=True)
+            info = json.loads(res.stdout)
+            self.assertEqual(Path(info["root"]).resolve(), Path(data_dir).resolve())
+            self.assertEqual(Path(info["db"]).resolve(), (Path(data_dir) / "state.db").resolve())
+            self.assertEqual(Path(info["mem"]).resolve(), (Path(data_dir) / "memory").resolve())
+            self.assertNotEqual(Path(info["root"]).resolve(), Path(info["code"]).resolve())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,7 +34,9 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+CODE_ROOT = Path(__file__).resolve().parent
+# Runtime 資料目錄預設與程式碼分離（可用 AOM_DATA_ROOT 覆寫，避免 state.db / memory / work 混進 git repo）
+ROOT = Path(os.environ.get("AOM_DATA_ROOT", str(Path.home() / ".local/share/tomodachi"))).expanduser()
 DB = ROOT / "state.db"
 MEM = ROOT / "memory"
 PORT = int(os.environ.get("AOM_PORT", "8787"))
@@ -51,8 +53,10 @@ MAX_ATTEMPTS = 3
 ALLOWED_TOOLS = [
     "Read", "Glob", "Grep", "WebSearch", "WebFetch",
     "Write(./memory/**)", "Edit(./memory/**)", "Write(./work/**)", "Edit(./work/**)",
-    "Bash(uv run agent.py send:*)", "Bash(uv run agent.py timer:*)",
-    "Bash(uv run agent.py task:*)",
+    "Bash(uv run agent.py send:*)", "Bash(uv run agent.py timer:*)", "Bash(uv run agent.py task:*)",
+    'Bash(uv run "$AOM_CODE_ROOT"/agent.py send:*)',
+    'Bash(uv run "$AOM_CODE_ROOT"/agent.py timer:*)',
+    'Bash(uv run "$AOM_CODE_ROOT"/agent.py task:*)',
 ]
 
 SCHEMA = """
@@ -76,6 +80,7 @@ wake = threading.Event()
 
 @contextlib.contextmanager
 def db():
+    DB.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB, timeout=10)
     c.row_factory = sqlite3.Row
     try:
@@ -177,9 +182,9 @@ def load(name):
 def system_prompt():
     return f"""你是單一使用者的背景 agent。有事件、計時器或作業才醒來執行一次。
 
-完成時有三種做法：有結果就呼叫 `uv run agent.py send "訊息"`；沒有需要回報的事就結束；需要使用者決定時呼叫 `uv run agent.py send --ask "問題"`，等使用者回覆後再續做。
+完成時有三種做法：有結果就呼叫 `uv run "$AOM_CODE_ROOT"/agent.py send "訊息"`；沒有需要回報的事就結束；需要使用者決定時呼叫 `uv run "$AOM_CODE_ROOT"/agent.py send --ask "問題"`，等使用者回覆後再續做。
 
-要稍後繼續，用 `uv run agent.py timer "要做什麼" --in 30m`。持續資料放在 ./memory/，產出放 ./work/。`tasks.md` 由程式勾選，請勿自行改勾。
+要稍後繼續，用 `uv run "$AOM_CODE_ROOT"/agent.py timer "要做什麼" --in 30m`。持續資料放在 ./memory/，產出放 ./work/。`tasks.md` 由程式勾選，請勿自行改勾。
 
 ## 使用者規則
 {load('instructions.md')}
@@ -202,7 +207,7 @@ def event_prompt(evs):
 
 PATROL_NOTE = ("\n\n這次是例行巡查，用的是便宜的小模型。看狀態、記一筆、該提醒就送，這些自己做；"
                "要深做（寫稿、改程式、需要判斷取捨）就不自己做，"
-               "用 `uv run agent.py task \"一句話：要做什麼、原件在哪、做完的標準\"` 開一張作業交給預設模型，然後結束。")
+               '用 `uv run "$AOM_CODE_ROOT"/agent.py task "一句話：要做什麼、原件在哪、做完的標準"` 開一張作業交給預設模型，然後結束。')
 
 
 def task_prompt(text):
@@ -221,6 +226,7 @@ def run_claude(prompt, session_id, thread, model, timeout=RUN_TIMEOUT):
     if model:
         cmd += ["--model", model]
     env = {**os.environ, "AOM_THREAD": thread,
+           "AOM_CODE_ROOT": str(CODE_ROOT), "AOM_DATA_ROOT": str(ROOT),
            "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     try:
         p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
@@ -240,7 +246,8 @@ def run_codex(prompt, session_id, thread, model, timeout=RUN_TIMEOUT):
     if model:
         cmd += ["--model", model]
     cmd.append(system_prompt() + "\n\n" + prompt)
-    env = {**os.environ, "AOM_THREAD": thread}
+    env = {**os.environ, "AOM_THREAD": thread,
+           "AOM_CODE_ROOT": str(CODE_ROOT), "AOM_DATA_ROOT": str(ROOT)}
     try:
         p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -454,12 +461,13 @@ def log(msg):
 
 
 def serve():
+    ROOT.mkdir(parents=True, exist_ok=True)
     lock = open(ROOT / "state.lock", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # 一個收件匣只准一個 serve
     except BlockingIOError:
         sys.exit("已經有一個 serve 在跑")
-    MEM.mkdir(exist_ok=True)
+    MEM.mkdir(parents=True, exist_ok=True)
     with db() as c:  # 上次當掉時跑到一半的，重新排回去
         c.execute("update events set status='pending' where status='running'")
         c.execute("update runs set finished=?, ok=0, result='服務重啟，中斷' where finished is null", (time.time(),))
