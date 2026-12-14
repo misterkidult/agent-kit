@@ -8,6 +8,7 @@ import sys
 
 STATUSES = ("待指派", "待做", "在做", "待驗收", "等人", "完成")
 DOORS = ("", "對外", "不可逆", "花錢", "缺資訊")
+SEATS = ("", "manager", "crew")
 REQUIRED = ("title", "owner", "done_when", "status", "next_step", "return_to")
 
 
@@ -32,6 +33,9 @@ def validate(orders):
         door = order.get("door", "")
         if not isinstance(door, str) or door not in DOORS:
             raise ValueError(f"第 {index} 張工作單的 door 不在支援的決定類型中。")
+        seat = order.get("seat", "")
+        if not isinstance(seat, str) or seat not in SEATS:
+            raise ValueError(f"第 {index} 張工作單的 seat 不在支援的位子類型中（留空、manager 或 crew）。")
     return orders
 
 

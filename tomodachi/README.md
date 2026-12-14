@@ -17,7 +17,8 @@ python3 examples/minimal.py
 ```bash
 git clone https://github.com/misterkidult/agent-kit.git
 cd agent-kit/tomodachi
-cp settings.example.json settings.json
+mkdir -p ~/.local/share/tomodachi
+cp settings.example.json ~/.local/share/tomodachi/settings.json
 ```
 
 ## 跑最小範例
@@ -56,7 +57,7 @@ uv run agent.py timer "檢查進度" --in 30m
 uv run agent.py status
 ```
 
-按 `Ctrl-C` 停止服務。`memory/`、`work/`、`state.db`、`state.lock` 與 `settings.json` 都留在本機，不進 Git。個人規則放 `memory/instructions.md`；首次啟動會建立 `memory/`。資料目錄是 `agent.py` 所在資料夾，應放在可寫入的位置。
+按 `Ctrl-C` 停止服務。Runtime 資料（`memory/`、`work/`、`state.db`、`state.lock`、`settings.json`）預設與程式碼物理分離，存在 `~/.local/share/tomodachi/`（可用環境變數 `AOM_DATA_ROOT` 指定其他可寫目錄），不進 Git repo。個人規則放 `$AOM_DATA_ROOT/memory/instructions.md`；首次啟動會自動建立目錄。
 
 ## 設定與界線
 
