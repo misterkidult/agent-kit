@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test Tomodachi
+        working-directory: tomodachi
+        run: |
+          python3 -W error::ResourceWarning -m unittest discover -s tests -v
+          python3 examples/minimal.py
+      - name: Test Nakama
+        working-directory: nakama
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 nakama.py examples/work-orders.json
+      - name: Test Mekiki
+        working-directory: mekiki
+        run: python3 -m unittest discover -s tests -v
