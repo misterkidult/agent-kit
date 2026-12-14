@@ -40,10 +40,15 @@ class WorkOrderTests(unittest.TestCase):
                     validate(payload)
 
     def test_unknown_status_or_decision_is_rejected(self):
-        for changes in ({"status": "unknown"}, {"door": "unknown"}):
+        for changes in ({"status": "unknown"}, {"door": "unknown"}, {"seat": "boss"}, {"seat": 1}):
             with self.subTest(changes=changes):
                 with self.assertRaises(ValueError):
                     validate([self.order(**changes)])
+
+    def test_valid_seats_are_accepted(self):
+        for seat in ("", "manager", "crew"):
+            with self.subTest(seat=seat):
+                self.assertEqual(len(validate([self.order(seat=seat)])), 1)
 
     def test_file_failures_exit_cleanly(self):
         with tempfile.TemporaryDirectory() as directory:

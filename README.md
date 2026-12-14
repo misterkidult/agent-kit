@@ -9,12 +9,10 @@ Nakama 是一套讓 AI 助理以「管理者／船員」分工的文字協定，
 需要 Python 3.10 以上與 Git，不需要額外 Python 套件。
 
 ```sh
-git clone <這個程式庫的 Git clone 網址> nakama
+git clone https://github.com/misterkidult/nakama.git nakama
 cd nakama
 python3 nakama.py --help
 ```
-
-請從目前程式庫的 Code 選單複製 clone 網址；private 程式庫需要讀取權限。
 
 ## 跑最小範例
 
@@ -51,6 +49,7 @@ JSON 檔的最外層是非空陣列；每個元素代表一張工作單。必填
 - `status`：待指派、待做、在做、待驗收、等人、完成。
 - `result`：產出位置或證據；待驗收與完成時必填，其餘狀態可留空或省略。
 - `door`：需要人決定時填對外、不可逆、花錢、缺資訊；也可留空或省略。
+- `seat`：選填，支援 `manager`、`crew` 或留空（照預設）。
 
 `owner` 在待指派時填目前負責派件的人；這樣每張單都有能接下一步的人。額外欄位可保留給自己的工具使用。skill 的 YAML 範本與 JSON 範例表達同一組欄位，檢查工具目前只讀 JSON。
 
