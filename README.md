@@ -1,5 +1,13 @@
 # Nakama
 
+Nakama is a text protocol for dividing AI assistant work between a manager and crew, with a Claude Code skill and an offline JSON work-order checker. The checker validates fields and lists statuses; a person or separately assigned reviewer evaluates the work itself. Requires Python 3.10+ and Git; the minimal example needs no extra packages or Claude Code.
+
+```sh
+git clone https://github.com/misterkidult/nakama.git
+cd nakama
+python3 nakama.py examples/work-orders.json
+```
+
 Nakama 是一套讓 AI 助理以「管理者／船員」分工的文字協定，搭配離線工作單檢查工具。管理者定義完成條件與交還對象；船員執行、回報產出，再交回驗收。
 
 這個 MVP 包含 Claude Code skill、JSON 工作單範例與 Python 檢查工具。檢查工具只驗證欄位與列出狀態；工作成果仍由人或另外安排的驗收者判斷。
@@ -9,7 +17,7 @@ Nakama 是一套讓 AI 助理以「管理者／船員」分工的文字協定，
 需要 Python 3.10 以上與 Git，不需要額外 Python 套件。
 
 ```sh
-git clone https://github.com/misterkidult/nakama.git nakama
+git clone https://github.com/misterkidult/nakama.git
 cd nakama
 python3 nakama.py --help
 ```
