@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作流動畫</title>
+<meta name="design-token" content="report:模擬桌面App">
+<meta name="description" content="示意：鬧鐘、小組、會議三段工作流，模擬桌面 App 畫面加背後運作說明">
+
+<style>
+:root{
+  --bg:#ECE9E3;
+  --surface:#FFFFFF;
+  --soft:#F6F4F0;
+  --ink:#23211E;
+  --mute:#6B6760;
+  --line:#DCD7CE;
+  --accent:#B4562F;
+  --accent-soft:#F6E7DF;
+  --warn:#B3261E;
+  --warn-soft:#FBE9E7;
+  --sans:"Noto Sans TC","PingFang TC","Heiti TC","Microsoft JhengHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Noto Sans TC","PingFang TC",monospace;
+  --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.7;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.page{height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:12px 16px}
+
+/* 上方：三段分頁＋串聯 */
+.top{display:flex;align-items:center;gap:16px;min-width:0}
+.chain{display:flex;align-items:center;gap:0;min-width:0;flex:1}
+.tab{display:flex;align-items:center;gap:8px;padding:6px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-weight:700;white-space:nowrap}
+.tab .no{font-family:var(--mono);font-size:14px;color:var(--mute);font-weight:400}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab.on .no{color:#cfcac2}
+.link{position:relative;flex:1;min-width:96px;max-width:260px;height:40px;display:flex;align-items:center;justify-content:center;margin:0 6px}
+.link::before{content:"";position:absolute;left:0;right:8px;top:50%;height:2px;background:var(--line)}
+.link::after{content:"";position:absolute;right:0;top:calc(50% - 5px);border:5px solid transparent;border-left:8px solid var(--line);border-right:0}
+.link i{position:absolute;left:0;top:50%;height:2px;width:0;background:var(--accent);z-index:1}
+.link.done i{width:calc(100% - 8px)}
+.link.done::after{border-left-color:var(--accent)}
+.link.flow i{animation:flow 1.2s ease-out forwards}
+@keyframes flow{from{width:0}to{width:calc(100% - 8px)}}
+.link span{position:relative;z-index:2;background:var(--bg);padding:0 8px;color:var(--mute);white-space:nowrap}
+.link.done span{color:var(--accent)}
+.badge{white-space:nowrap;border:1px solid var(--line);border-radius:6px;padding:2px 10px;color:var(--mute);background:var(--surface)}
+
+/* 中間：App 視窗＋背後運作 */
+.main{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,27vw,500px);gap:16px;min-height:0}
+.main.fold{grid-template-columns:minmax(0,1fr) 56px}
+.app{display:grid;grid-template-rows:40px minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:0}
+.titlebar{display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--soft)}
+.titlebar .dot{width:12px;height:12px;border-radius:50%;background:#CFCAC2}
+.titlebar .t{flex:1;text-align:center;color:var(--mute);margin-right:56px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.body{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:0}
+
+.side{border-right:1px solid var(--line);background:var(--soft);padding:12px 10px;overflow:auto}
+.newbtn{display:block;width:100%;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--mute);margin-bottom:10px}
+.grp{color:var(--mute);padding:8px 10px 2px}
+.sess{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:8px;transition:background .3s}
+.sess .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess .st{color:var(--mute);white-space:nowrap}
+.sess .d{width:8px;height:8px;border-radius:50%;background:#C9C3B9;flex:none}
+.sess.run .d{background:var(--accent)}
+.sess.wait .d{background:var(--warn)}
+.sess.wait .st{color:var(--warn)}
+.sess.cur{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-weight:700}
+.sess.hidden{display:none}
+.sess.pop{animation:pop .6s ease-out}
+@keyframes pop{from{background:var(--accent-soft)}to{background:transparent}}
+
+.chat{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.chathead{display:flex;align-items:center;gap:10px;padding:10px 24px;border-bottom:1px solid var(--line)}
+.chathead .nm{font-weight:700;white-space:nowrap}
+.role{border:1px solid var(--line);border-radius:6px;padding:0 8px;color:var(--mute);white-space:nowrap}
+.chathead .st{margin-left:auto;color:var(--mute);white-space:nowrap}
+.chathead .st.wait{color:var(--warn);font-weight:700}
+.scroll{overflow-y:auto;padding:18px 24px 28px;scroll-behavior:auto}
+.flowcol{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+.b{animation:rise .35s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ev{display:flex;align-items:center;gap:12px;color:var(--mute)}
+.ev::before,.ev::after{content:"";flex:1;height:1px;background:var(--line)}
+.in{align-self:flex-end;max-width:82%;background:var(--soft);border:1px solid var(--line);border-radius:14px 14px 4px 14px;padding:8px 14px}
+.in .who{display:block;color:var(--mute)}
+.ai{white-space:pre-wrap}
+.ai .caret{display:inline-block;width:2px;height:1.1em;background:var(--accent);vertical-align:-3px;margin-left:2px}
+.tool{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.tool .h{display:flex;gap:8px;align-items:baseline;padding:6px 12px;background:var(--soft)}
+.tool .h b{font-weight:700}
+.tool .h .arg{font-family:var(--mono);font-size:15px;color:var(--mute);overflow-wrap:anywhere}
+.tool .h::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;align-self:center}
+.tool ul{list-style:none;padding:6px 12px 8px 12px;font-family:var(--mono);font-size:15px;line-height:1.65}
+.tool li{display:flex;gap:8px}
+.tool li::before{content:"⎿";color:var(--mute);flex:none}
+.tool li.hide{display:none}
+.todo{border:1px solid var(--line);border-radius:var(--r);padding:8px 14px}
+.todo .h{color:var(--mute)}
+.todo li{list-style:none;display:flex;gap:10px;align-items:baseline}
+.box{width:16px;height:16px;border:1.5px solid var(--mute);border-radius:4px;flex:none;position:relative;top:2px;transition:background .25s,border-color .25s}
+.todo li.ok .box{background:var(--accent);border-color:var(--accent)}
+.todo li.ok .box::after{content:"";position:absolute;left:4px;top:0px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.todo li.ok .tx{color:var(--mute);text-decoration:line-through}
+.card{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.card .h{padding:6px 14px;background:var(--soft);font-weight:700}
+.card table{border-collapse:collapse;width:100%}
+.card th,.card td{text-align:left;vertical-align:top;padding:6px 14px;border-top:1px solid var(--line)}
+.card th{width:7.5em;color:var(--mute);font-weight:400;white-space:nowrap}
+.chk li{list-style:none;display:flex;gap:10px}
+.mk{flex:none;font-weight:700;width:3.5em}
+.mk.ok{color:var(--accent)}
+.mk.no{color:var(--warn)}
+.perm{border:2px solid var(--warn);border-radius:12px;background:var(--surface);overflow:hidden}
+.perm.b{animation:popin .45s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes popin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.perm .h{background:var(--warn-soft);color:var(--warn);font-weight:700;padding:8px 14px}
+.perm table{border-collapse:collapse;width:100%}
+.perm th,.perm td{text-align:left;padding:6px 14px;vertical-align:top}
+.perm th{width:6.5em;color:var(--mute);font-weight:400;white-space:nowrap}
+.perm .ops{display:flex;gap:8px;padding:8px 14px 4px;flex-wrap:wrap}
+.perm .ops span{border:1px solid var(--line);border-radius:8px;padding:2px 12px}
+.perm .ops span:first-child{border-color:var(--ink)}
+.perm .wt{padding:6px 14px 10px;color:var(--warn)}
+.perm .wt::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:8px;animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+
+.slide{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:22px 28px 18px;display:flex;flex-direction:column;gap:12px;min-height:260px}
+.slide .pg{display:flex;justify-content:space-between;color:var(--mute)}
+.slide h3{font-size:26px;line-height:1.4;font-weight:700}
+.slide ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.slide li{padding-left:16px;position:relative}
+.slide li::before{content:"";position:absolute;left:0;top:.75em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.slide .why{color:var(--mute)}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 14px;transition:border-color .3s,background .3s}
+.opt .k{font-family:var(--mono);font-size:15px;font-weight:700;min-width:2.6em;flex:none;white-space:nowrap}
+.opt .tx{flex:none;white-space:nowrap}
+.opt .rec{flex:1;min-width:0;color:var(--accent)}
+.opt .ph{width:56px;height:36px;border:1px dashed #B9B2A7;border-radius:4px;background:#EEEBE6;flex:none}
+.opt.pick{border-color:var(--accent);background:var(--accent-soft)}
+.opt .you{display:none;margin-left:auto;color:var(--accent);font-weight:700;white-space:nowrap}
+.opt.pick .you{display:inline}
+.reply{color:var(--mute)}
+.hand{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);align-items:stretch;gap:0}
+.hand .col{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+.hand .col .h{color:var(--mute)}
+.hand .col li{list-style:none;padding-left:14px;position:relative}
+.hand .col li::before{content:"";position:absolute;left:0;top:.75em;width:6px;height:6px;background:var(--ink);border-radius:1px}
+.hand .col.to{border-color:var(--accent);background:var(--accent-soft)}
+.hand .ar{position:relative}
+.hand .ar::before{content:"";position:absolute;left:8px;right:14px;top:50%;height:2px;background:var(--accent);transform-origin:left;animation:grow .6s .3s ease-out both}
+.hand .ar::after{content:"";position:absolute;right:6px;top:calc(50% - 6px);border:6px solid transparent;border-left:9px solid var(--accent);border-right:0;animation:rise .2s .8s both}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.out{border:1px dashed var(--accent);border-radius:var(--r);padding:10px 14px}
+.out .h{font-weight:700;color:var(--accent)}
+.out li{list-style:none;padding-left:14px;position:relative}
+.out li::before{content:"";position:absolute;left:0;top:.75em;width:6px;height:6px;background:var(--accent);border-radius:1px}
+.out .to{margin-top:4px;color:var(--mute)}
+
+/* 背後運作面板 */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;overflow:hidden}
+.ph1{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ph1 b{flex:1;white-space:nowrap}
+.fold-btn{border:1px solid var(--line);border-radius:8px;padding:0 10px;white-space:nowrap}
+.main.fold .ph1 b,.main.fold .steps{display:none}
+.main.fold .ph1{padding:10px 6px;justify-content:center}
+.main.fold .fold-btn{writing-mode:vertical-rl;padding:10px 4px}
+.steps{overflow-y:auto;padding:10px 12px 16px;display:flex;flex-direction:column;gap:6px}
+.stp{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 8px;padding:6px 8px;border-radius:8px;text-align:left;border-left:3px solid transparent;color:var(--mute)}
+.stp .n{font-family:var(--mono);font-size:14px;padding-top:3px}
+.stp .w{font-weight:700}
+.stp .more{display:none;grid-column:2}
+.stp .more p{display:grid;grid-template-columns:3em minmax(0,1fr);gap:6px}
+.stp .more p em{font-style:normal;color:var(--mute)}
+.stp.past{color:var(--ink)}
+.stp.cur{background:var(--accent-soft);border-left-color:var(--accent);color:var(--ink)}
+.stp.cur .more{display:block}
+.stp table{border-collapse:collapse;width:100%;margin-top:6px;background:var(--surface)}
+.stp th,.stp td{text-align:left;vertical-align:top;padding:3px 8px;border:1px solid var(--line)}
+.stp th{background:var(--soft);font-weight:700;white-space:nowrap}
+.stp td{word-break:keep-all;overflow-wrap:anywhere}
+
+/* 播放列 */
+.player{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0}
+.pb{border:1px solid var(--line);border-radius:8px;padding:2px 12px;white-space:nowrap}
+.pb.main-play{background:var(--ink);color:#fff;border-color:var(--ink);min-width:5.5em}
+.pb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bar{flex:1;display:flex;gap:6px;min-width:120px}
+.bseg{display:flex;gap:2px;flex-grow:1}
+.tick{flex:1;height:10px;border-radius:2px;background:#E2DED6;padding:0}
+.tick.past{background:#D8B9A9}
+.tick.cur{background:var(--accent)}
+.where{white-space:nowrap;color:var(--mute);min-width:7.5em;text-align:right}
+.kbd{white-space:nowrap;color:var(--mute)}
+.rm-note{display:none}
+.rm .rm-note{display:inline}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+@media (max-width:1439px){ .kbd{display:none} }
+/* 寬螢幕整體放大，不讓畫面空一大片 */
+@media (min-width:1680px){ body{zoom:1.2} .page{height:calc(100vh / 1.2)} }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <header class="top">
+    <nav class="chain" aria-label="三段">
+      <button class="tab" data-seg="0"><span class="no">1</span>鬧鐘</button>
+      <div class="link" data-link="0"><i></i><span>叫醒 PM、交出工作單</span></div>
+      <button class="tab" data-seg="1"><span class="no">2</span>小組</button>
+      <div class="link" data-link="1"><i></i><span>成果＋要你定的事</span></div>
+      <button class="tab" data-seg="2"><span class="no">3</span>會議</button>
+    </nav>
+    <span class="badge">示意：虛構案例「咖啡店官網」</span>
+  </header>
+
+  <div class="main" id="main">
+    <section class="app" aria-label="模擬的桌面 App">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="t" id="wintitle"></span></div>
+      <div class="body">
+        <aside class="side" id="side"></aside>
+        <div class="chat">
+          <div class="chathead"><span class="nm" id="cname"></span><span class="role" id="crole"></span><span class="st" id="cst"></span></div>
+          <div class="scroll" id="scroll"><div class="flowcol" id="flow"></div></div>
+        </div>
+      </div>
+    </section>
+    <aside class="panel" aria-label="背後運作">
+      <div class="ph1"><b id="ptitle">背後運作</b><button class="fold-btn" id="fold">收起</button></div>
+      <div class="steps" id="steps"></div>
+    </aside>
+  </div>
+
+  <footer class="player" aria-label="播放列">
+    <button class="pb" id="prev" title="上一步（←）">上一步</button>
+    <button class="pb main-play" id="play" title="播放／暫停（空白鍵）">播放</button>
+    <button class="pb" id="next" title="下一步（→）">下一步</button>
+    <button class="pb" id="replay" title="重播本段（R）">重播本段</button>
+    <div class="bar" id="bar"></div>
+    <span class="where" id="where"></span>
+    <button class="pb" data-sp="1">1×</button>
+    <button class="pb" data-sp="2">2×</button>
+    <span class="kbd">空白鍵 播放／暫停｜← → 換步｜1 2 3 換段｜R 重播<span class="rm-note">｜已關動態，請逐步點</span></span>
+  </footer>
+</div>
+
+<script>
+const SESS = {
+  cron:  {grp:'排程',             nm:'每天 09:00 鬧鐘', full:'排程 / 每天 09:00', role:'排程'},
+  sup:   {grp:'總控',             nm:'Super PM',       full:'Super PM',         role:'Super PM'},
+  pm:    {grp:'咖啡店官網（示意）', nm:'PM',             full:'咖啡店官網 / PM',    role:'PM'},
+  wk:    {grp:'咖啡店官網（示意）', nm:'工作者',          full:'咖啡店官網 / 工作者', role:'工作者'},
+  pm2:   {grp:'展覽主視覺（示意）', nm:'PM',             full:'展覽主視覺 / PM',    role:'PM'},
+  meet:  {grp:'會議',             nm:'會議 #12',        full:'會議 #12｜你在手機上看', role:'會議'}
+};
+const START = {cron:'休息', sup:'休息', pm:'休息', wk:'hidden', pm2:'在跑', meet:'hidden'};
+
+const SEGS = [
+{ name:'鬧鐘', steps:[
+  { s:'cron', st:{cron:'在跑'},
+    b:[{t:'ev',x:'12 月 22 日 09:00'},
+       {t:'in',who:'排程',x:'鬧鐘響了：每天 09:00 處理一次「咖啡店官網」的入口。'},
+       {t:'ai',x:'叫醒這個任務的 PM。我只負責到點叫人，不讀內容、不做事。'}],
+    p:{w:'約好的時間到了，排程觸發。',u:'排程（多久一次、會不會花錢，事先問過你）。',y:'之後要做的事寫在對話外面，到點就有人接，不用你再開口。'}},
+  { s:'pm', st:{cron:'休息',pm:'在跑'},
+    b:[{t:'ev',x:'被鬧鐘叫醒'},
+       {t:'ai',x:'我是「咖啡店官網」的 PM。新對話不記得昨天，先讀任務、交接和入口，再決定下一步。'}],
+    p:{w:'被叫醒的是 PM，不是工作者。',u:'角色：PM（只盯這一個任務）。',y:'工作者被直接叫醒，只會照上次的指示往下做；PM 先判斷該誰做什麼，才不會重做、漏做、做錯順序。'}},
+  { s:'pm',
+    b:[{t:'tool',n:'讀取',a:'任務.md',l:['目標：咖啡店官網改稿，客戶確認後上線','完成條件：改動逐項對客戶原話；手機、桌機兩寬都檢查','下一步：等客戶回信']},
+       {t:'tool',n:'讀取',a:'交接-1221.md',l:['昨天：首頁文案改完，PM 已核收','還沒做：客戶說會再寄一封改稿']},
+       {t:'tool',n:'讀取',a:'入口.md',l:['12/21 22:40｜菜單 6 項價格更新｜原件：客戶來信｜等誰：沒人｜待做','12/21 22:40｜首頁主視覺換冬季照片（附 3 張）｜原件：客戶來信｜等誰：沒人｜待做']}],
+    p:{w:'PM 讀三份東西：任務、昨天的交接、入口。',u:'入口每一列都有：何時進來、要做什麼、原件在哪、等誰、狀態。',y:'agent 的記憶靠檔案不靠對話；入口只有一個，客戶的信才不會散在三處。'}},
+  { s:'pm',
+    b:[{t:'ai',x:'入口有兩件新的。菜單價格：客戶信寫了數字，照做就好，今天派出去。主視覺選哪張照片：這是品味判斷，我不替你選，留到會議問你。'},
+       {t:'todo',i:[['菜單 6 項價格更新',0],['首頁主視覺換冬季照片（選照片要問你）',0],['交件前對完成條件',0]]}],
+    p:{w:'PM 決定下一步：一件今天派工，一件留給你。',u:'規則：四件事停下來問，品味判斷是其中一件。',y:'能自己定的不問，問太多你就變成在幫 agent 做事；掛你名字的判斷才留給你。'}},
+  { s:'pm',
+    b:[{t:'tool',n:'寫入',a:'入口.md',l:['菜單價格：待做 → 進行中','主視覺照片：待做 → 等人（等你，排進會議）']},
+       {t:'tool',n:'寫入',a:'任務.md',l:['下一步：派工作者改菜單價格；主視覺排進下一場會議']}],
+    p:{w:'PM 寫回狀態，不刪任何一列。',u:'PM 能做與不能做的事（下表）。',y:'狀態只改不刪，明天被叫醒的 PM 讀得到今天做到哪。',
+       tb:{h:['PM 可以','PM 不可以'],r:[['讀任務、交接、入口','自己下去改網站'],['寫下一步、改狀態','刪入口的任何一列'],['開工作者、派工','寄信、上傳、替你選照片']]}}},
+  { s:'pm', st:{wk:'休息'}, pop:'wk',
+    b:[{t:'tool',n:'開新對話',a:'咖啡店官網 / 工作者',l:['工作單：菜單 6 項價格更新','範圍與怎樣算做完：派工時一起交代']},
+       {t:'ai',x:'工作者的位子開好了，工作單也寫好了。'}],
+    p:{w:'PM 開出一個工作者，自己不動手。',u:'角色：工作者（照完成條件做事）。',y:'管事的一下去做，就沒人看整體；PM 只決定誰做什麼。'}},
+  { s:'pm', st:{pm:'停著'},
+    b:[{t:'out',h:'這一段的輸出',i:['一份工作單：菜單 6 項價格','一個開好的工作者（還沒派）','一件留給你的事：主視覺選照片'],to:'→ 下一段「小組」拿它來做事'}],
+    p:{w:'鬧鐘這段結束：事情從入口變成工作單。',u:'串聯：鬧鐘叫醒 PM → PM 帶小組 → 會議報告並請你決定。',y:'你一句話都沒講，事情已經有人接、排好順序。'}}
+]},
+{ name:'小組', steps:[
+  { s:'sup', st:{sup:'在跑'},
+    b:[{t:'hand',f:'上一段「鬧鐘」交出',i:['一份工作單：菜單 6 項價格','一個開好的工作者（還沒派）','一件留給你的事：主視覺選照片'],to:'這一段：Super PM 發現工作單沒派出去，提醒 PM；PM 派工作者做事、核收。留給你的那件繼續放著。'}],
+    p:{w:'上一段的輸出，就是這一段的輸入。',u:'工作單、工作者、留給你的一件事。',y:'每段只接上一段留下的東西，不靠誰記得。'}},
+  { s:'sup',
+    b:[{t:'ev',x:'09:40 巡視'},
+       {t:'ai',x:'巡一次各任務的進度。'},
+       {t:'tool',n:'查看',a:'各任務狀態',l:['咖啡店官網 / PM｜停著 30 分鐘｜工作單寫好，還沒派','展覽主視覺 / PM｜在跑｜工作者交件中']}],
+    p:{w:'Super PM 巡視，發現一個 PM 停著。',u:'三種位子（下表）。',y:'管事的不動手，才有人看整體；停著的任務不會自己動。',
+       tb:{h:['位子','做','不做'],r:[['Super PM','提醒 PM 推進','做成品、越過 PM 派工'],['PM','讀任務、派工、核收','自己下去做成品'],['工作者','照條件做、交回附證據','自己宣布做完']]}}},
+  { s:'sup',
+    b:[{t:'ai',x:'提醒「咖啡店官網 / PM」：工作單寫好了還沒派。能自己往下的就往下做，不用等使用者。'},
+       {t:'tool',n:'傳訊息',a:'給 咖啡店官網 / PM',l:['工作單寫好 30 分鐘了，請派出去。']}],
+    p:{w:'Super PM 只提醒，不自己去派工作者。',u:'規則：Super PM 不越過 PM。',y:'越過 PM 直接派，工作者會拿到兩份指示，PM 也不知道事情已經在動。'}},
+  { s:'pm', st:{sup:'休息',pm:'在跑'},
+    b:[{t:'in',who:'Super PM',x:'工作單寫好 30 分鐘了，請派出去。'},
+       {t:'ai',x:'收到，現在派。'},
+       {t:'card',h:'工作單｜給 咖啡店官網 / 工作者',r:[['要做','菜單頁 6 項價格，照客戶 12/21 來信'],['不碰','排版、照片、其他頁面'],['怎樣算做完','① 6 項價格與信件逐字一致\n② 手機、桌機兩寬價格都不斷行\n③ 附改前改後對照圖'],['四件事','無（只改本機稿，不上傳）'],['交回給','咖啡店官網 / PM']]}],
+    p:{w:'PM 派工，交代範圍和怎樣算做完。',u:'完成條件：每一條別人都能檢查。',y:'「好看一點」只有寫的人能判斷；「與信件逐字一致」誰都能對。邊界先講好，中間它就能自己決定。'}},
+  { s:'wk', st:{wk:'在跑'},
+    b:[{t:'in',who:'PM',x:'工作單：菜單 6 項價格，照客戶 12/21 來信。'},
+       {t:'ai',x:'開工。先對信件，再改。'},
+       {t:'tool',n:'讀取',a:'客戶來信 12/21',l:['美式 90 → 100','拿鐵 120 → 130','……共 6 項']},
+       {t:'tool',n:'編輯',a:'菜單頁',l:['6 處價格已改']},
+       {t:'todo',i:[['改 6 項價格',2],['對照信件逐字',2],['截手機、桌機兩寬對照圖',2]]}],
+    p:{w:'工作者照工作單做事。',u:'資料：客戶原信（原件）、菜單頁。',y:'只做條件裡的事；想在條件之外加做，要先問 PM。'}},
+  { s:'wk',
+    b:[{t:'ai',x:'先自己對條件，再拿一筆新資料演一次。'},
+       {t:'chk',i:[['ok','① 6 項與信件逐字一致'],['ok','② 兩寬都不斷行（各截一張）'],['ok','③ 對照圖 2 張']]},
+       {t:'tool',n:'演一次',a:'客戶早上補的一筆：熱可可 110 → 120',l:['改好，重截兩寬，價格正確']},
+       {t:'ai',x:'交回 PM 核收，附逐條狀態和對照圖。做完沒有，由 PM 說了算。'}],
+    p:{w:'工作者自己對條件、演一次，交回附證據。',u:'交件要有：逐條「做到／沒做到」、證據在哪、一次演示。',y:'做事的人自己說「做好了」不算數；交給別人核收，錯才抓得到。'}},
+  { s:'pm', st:{wk:'休息'},
+    b:[{t:'in',who:'工作者',x:'交回：逐條狀態＋對照圖 2 張。'},
+       {t:'tool',n:'核收',a:'對照完成條件',l:['① 逐字一致：過','② 兩寬不斷行：沒過，手機寬「季節限定熱可可」價格掉到下一行','③ 對照圖：過']},
+       {t:'ai',x:'第 ② 條沒過，退回。卡在哪：手機寬品名太長，價格被擠到下一行。'}],
+    p:{w:'PM 對條件核收，沒過就退回。',u:'規則：做完由別人核收。',y:'工作者的截圖剛好沒截到那一行；換一雙眼睛對同一份條件，才抓得到。'}},
+  { s:'wk', st:{wk:'在跑'},
+    b:[{t:'in',who:'PM',x:'退回第 ② 條：手機寬價格斷行。'},
+       {t:'ai',x:'修好了：手機寬品名改成兩行，價格固定靠右。重截兩寬，交回。'}],
+    p:{w:'工作者照退回的那一條修，重交。',u:'規則：同一個問題修三次還不行，才交回說明卡在哪。',y:'退回時講清楚卡在哪，修的人不用猜。'}},
+  { s:'pm', st:{wk:'休息'},
+    b:[{t:'tool',n:'核收',a:'對照完成條件',l:['② 兩寬不斷行：過','三條都過']},
+       {t:'ai',x:'核收。入口「菜單價格」改成完成（本機稿）。'}],
+    p:{w:'PM 核收通過，才能標完成。',u:'紀錄：工作者的證據＋PM 的核收。',y:'每個「完成」前面都有證據和核收，你日後抽查得到。'}},
+  { s:'pm', st:{pm:'等你'},
+    b:[{t:'ai',x:'下一步是把菜單頁上傳到正式站，客戶看得到。'},
+       {t:'perm',h:'要對外送出，先問你',r:[['要做','把菜單頁上傳到正式網站'],['誰看得到','客戶與所有訪客'],['內容','6 項新價格（對照圖 2 張）']],o:['允許這一次','不允許','換個做法']}],
+    p:{w:'碰到「對外送出」，停下來等你。',u:'四件事停下來問（下表）。',y:'判準一句話：做錯了，能不能不找人、不花錢、不靠運氣恢復？上傳給客戶看，收不回，所以停。',
+       tb:{h:['四件事','例子'],r:[['對外送出','寄信、上傳、交給客戶'],['花錢','付費服務、付費 API'],['刪了回不來','刪沒備份的檔'],['品味判斷','選哪一版、哪張照片']]}}},
+  { s:'pm',
+    b:[{t:'ai',x:'你現在不在。這件不趕時間，不推你手機；記成待決定，跟主視覺照片一起排進下一場會議。'},
+       {t:'tool',n:'寫入',a:'待決定.md',l:['1. 菜單頁要不要上傳正式站（對外送出）','2. 主視覺選哪張冬季照片（品味判斷）']}],
+    p:{w:'PM 把要你定的事累積起來，不一件一件打斷你。',u:'資料：待決定清單。',y:'問題零散冒出來最累；有期限、等不到會議的，才直接推手機。'}},
+  { s:'pm',
+    b:[{t:'out',h:'這一段的輸出',i:['進度：菜單價格改好，PM 已核收（退回 1 次已修）','要你定 2 題：上傳正式站、主視覺照片'],to:'→ 下一段「會議」做成簡報問你'}],
+    p:{w:'小組這段結束：成果和要你定的事一起往下交。',u:'串聯：PM 帶小組 → 會議報告並請你決定。',y:'交到你面前時，判斷只剩「要不要」，不用再問「做完了嗎」。'}}
+]},
+{ name:'會議', steps:[
+  { s:'pm', st:{pm:'在跑'},
+    b:[{t:'hand',f:'上一段「小組」交出',i:['進度：菜單價格改好，PM 已核收','要你定 2 題：上傳正式站、主視覺照片'],to:'這一段：PM 把進度做成簡報，先講結果，再一題一頁問你。'}],
+    p:{w:'上一段的輸出，就是這一段的輸入。',u:'核收紀錄、待決定清單。',y:'會議只報已經核收的東西，你不用替它驗。'}},
+  { s:'pm',
+    b:[{t:'ai',x:'把進度做成簡報：先講結果，再講進度、原因、下一步，最後一題一頁問你。'},
+       {t:'tool',n:'做簡報',a:'會議 #12｜咖啡店官網',l:['1 一句結果','2 工作進度','3 為什麼這樣做','4 下一步','5–6 要你判斷的事（一題一頁）']}],
+    p:{w:'PM 把進度做成簡報。',u:'簡報要有的頁（下表）。',y:'報告是給你判斷用的，不是證明它做了很多。',
+       tb:{h:['頁','回答什麼'],r:[['一句結果','做完沒'],['工作進度','做到哪（對完成條件）'],['為什麼這樣做','選了什麼、放棄什麼'],['下一步','誰做什麼'],['要你判斷','一題一頁、附建議']]}}},
+  { s:'meet', st:{meet:'開會中',pm:'休息'}, pop:'meet',
+    b:[{t:'ev',x:'10:30 會議 #12 開始'},
+       {t:'slide',n:'1 / 6',k:'一句結果',h:'菜單價格改好了，上線和主視覺等你定',l:['做完：菜單 6 項價格，PM 已核收','要你定：2 題，回一個編號就好']}],
+    p:{w:'第一頁只講結果。',u:'規則：結果放第一句。',y:'只看第一頁，你就知道做完沒、要你做什麼。'}},
+  { s:'meet',
+    b:[{t:'slide',n:'2 / 6',k:'工作進度',h:'三條完成條件都過了，中間退回一次',l:['① 與信件逐字一致：過','② 兩寬不斷行：第一次沒過，修好後過','③ 對照圖 2 張：附上']}],
+    p:{w:'進度頁對照完成條件。',u:'資料：工作單的完成條件、PM 的核收紀錄。',y:'用事先講好的條件來報，不用另外解釋「做完」是什麼意思。'}},
+  { s:'meet',
+    b:[{t:'slide',n:'3 / 6',k:'為什麼這樣做',h:'先做價格，因為客戶寫明了數字；照片留給你',l:['選了：價格今天做完，不用判斷','留給你：主視覺選哪張（品味）','放棄了：先替三張照片修圖，你還沒選，修了可能白做']}],
+    p:{w:'為什麼這樣做：選了什麼、放棄了什麼。',u:'規則：每份簡報都有這一頁。',y:'只報結果你判斷不了；知道原因，才判斷得了要不要、下一步往哪走。'}},
+  { s:'meet',
+    b:[{t:'slide',n:'4 / 6',k:'下一步',h:'你定完，PM 當輪就照做',l:['上傳：PM 派工作者上傳，回報網址','主視覺：工作者換上你選的照片，PM 核收','明天 09:00 鬧鐘：PM 讀今天的紀錄接著做']}],
+    p:{w:'下一步：誰做什麼。',u:'角色：PM、工作者、鬧鐘。',y:'看完就知道定了之後會發生什麼，不用追問。'}},
+  { s:'meet',
+    b:[{t:'q',n:'5 / 6',h:'菜單頁要上傳到正式站嗎？',why:'為什麼問：這是對外送出，客戶會看到，要你針對這一件說好。',o:[['A','現在上傳','建議：三條都過了，越早上線越少客人看到舊價'],['B','等主視覺一起上',''],['z','其他（寫在備註）',''],['','現場定不了','']],pick:0,rep:'回「1A」'}],
+    p:{w:'一題一頁，附建議。',u:'每題要有：要決定什麼、為什麼問、選項、建議、怎麼回。',y:'只丟選項等於把思考丟回給你；附建議，你可以直接同意。'}},
+  { s:'meet',
+    b:[{t:'q',n:'6 / 6',h:'主視覺用哪張冬季照片？',why:'為什麼問：品味判斷，掛的是你的名字。',o:[['A','窗邊熱飲','',1],['B','吧台蒸氣','建議：跟首頁暖色最接近',1],['C','門口雪景','',1],['z','其他（寫在備註）',''],['','現場定不了','']],pick:1,rep:'回「2B」'}],
+    p:{w:'你點一下，回一個編號。',u:'規則：答過的移到「已決定」，不再問。',y:'回覆不用寫長文；同一題不會問你第二次。'}},
+  { s:'meet', st:{meet:'完成'},
+    b:[{t:'ev',x:'散會（2 題，約 2 分鐘）'},
+       {t:'tool',n:'凍結會議紀錄',a:'會議 #12',l:['1A：現在上傳（12/22，你的原話：「照建議」）','2B：吧台蒸氣']},
+       {t:'tool',n:'轉給',a:'咖啡店官網 / PM',l:['會議 #12 回 1A、2B']}],
+    p:{w:'散會，答案凍結，轉回各組。',u:'資料：會議紀錄（日期＋你的原話）。',y:'散會後 10 分鐘內每題都有人接，答案不留在會議頁上。'}},
+  { s:'pm', st:{pm:'在跑',wk:'在跑'},
+    b:[{t:'in',who:'會議 #12',x:'回 1A、2B'},
+       {t:'ai',x:'照做。1A：上傳這一件你明確說好了；2B：派工作者換主視覺。'},
+       {t:'todo',i:[['菜單 6 項價格更新',1],['上傳正式站（會議 1A 同意這一件）',2],['主視覺換「吧台蒸氣」（派工作者，回來再核收）',0],['寫紀錄',2]]},
+       {t:'tool',n:'寫入',a:'任務.md',l:['紀錄：會議 #12 回 1A、2B，已照做','下一步：工作者換主視覺 → PM 核收']}],
+    p:{w:'各組當輪照做。',u:'規則：你的同意只對這一件有效。',y:'這次說「好」不代表下次也好；換一件對外的事，還是會再問。'}},
+  { s:'pm',
+    b:[{t:'out',h:'回到鬧鐘',i:['會議的答案已寫進任務','明天 09:00 鬧鐘叫醒 PM，讀到的就是今天的紀錄'],to:'整條線你只做了一件事：在會議裡點兩下'}],
+    p:{w:'一輪結束，接回鬧鐘。',u:'串聯：會議答案寫進任務 → 明天的鬧鐘叫醒 PM 讀它。',y:'事情一直在對話外面流動，不靠你記得、也不靠你開口。'}}
+]}
+];
+
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (RM) document.getElementById('page').classList.add('rm');
+let seg = 0, step = 0, playing = false, speed = 1, token = 0;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms / speed));
+
+function statusAt(sg, sp){
+  const s = Object.assign({}, START);
+  for (let i = 0; i <= sg; i++) {
+    const last = i < sg ? SEGS[i].steps.length - 1 : sp;
+    for (let j = 0; j <= last; j++) Object.assign(s, SEGS[i].steps[j].st || {});
+  }
+  return s;
+}
+
+function renderSide(cur, st, pop){
+  const side = $('side'); side.innerHTML = '';
+  side.appendChild(el('div', 'newbtn', '＋ 新對話'));
+  let g = null;
+  for (const k in SESS) {
+    const v = SESS[k];
+    if (v.grp !== g) { g = v.grp; side.appendChild(el('div', 'grp', g)); }
+    const row = el('div', 'sess');
+    const s = st[k];
+    if (s === 'hidden') row.classList.add('hidden');
+    if (s === '在跑' || s === '開會中') row.classList.add('run');
+    if (s === '等你') row.classList.add('wait');
+    if (k === cur) row.classList.add('cur');
+    if (pop === k && !RM) row.classList.add('pop');
+    row.append(el('span', 'd'), el('span', 'nm', v.nm), el('span', 'st', s));
+    side.appendChild(row);
+  }
+}
+
+/* 方塊：建好節點，回傳 [節點, 動畫函式] */
+function block(b, my){
+  let n, anim = async () => {};
+  const scroll = () => { const s = $('scroll'); s.scrollTop = s.scrollHeight; };
+  if (b.t === 'ev') n = el('div', 'ev', b.x);
+  else if (b.t === 'in') { n = el('div', 'in'); n.append(el('span', 'who', b.who), document.createTextNode(b.x)); }
+  else if (b.t === 'ai') {
+    n = el('div', 'ai'); const t = document.createTextNode(b.x); n.appendChild(t);
+    anim = async () => {
+      const c = el('span', 'caret'); t.textContent = ''; n.appendChild(c);
+      for (let i = 0; i < b.x.length; i += 2) { if (my !== token) return; t.textContent = b.x.slice(0, i + 2); scroll(); await wait(40); }
+      c.remove();
+    };
+  }
+  else if (b.t === 'tool') {
+    n = el('div', 'tool'); const h = el('div', 'h'); h.append(el('b', '', b.n), el('span', 'arg', b.a)); n.appendChild(h);
+    const ul = el('ul'); const lis = b.l.map(x => { const li = el('li'); li.append(el('span', '', x)); ul.appendChild(li); return li; }); n.appendChild(ul);
+    anim = async () => { lis.forEach(li => li.classList.add('hide')); await wait(350); for (const li of lis) { if (my !== token) return; li.classList.remove('hide'); li.classList.add('b'); scroll(); await wait(380); } };
+  }
+  else if (b.t === 'todo') {
+    n = el('div', 'todo'); n.appendChild(el('div', 'h', '待辦'));
+    const lis = b.i.map(([x, s]) => { const li = el('li', s ? 'ok' : ''); li.append(el('span', 'box'), el('span', 'tx', x)); n.appendChild(li); return [li, s]; });
+    anim = async () => { const tk = lis.filter(([, s]) => s === 2); tk.forEach(([li]) => li.classList.remove('ok')); for (const [li] of tk) { await wait(650); if (my !== token) return; li.classList.add('ok'); } };
+  }
+  else if (b.t === 'card') {
+    n = el('div', 'card'); n.appendChild(el('div', 'h', b.h)); const tb = el('table');
+    b.r.forEach(([k, v]) => { const tr = el('tr'); const td = el('td'); td.style.whiteSpace = 'pre-line'; td.textContent = v; tr.append(el('th', '', k), td); tb.appendChild(tr); });
+    n.appendChild(tb);
+  }
+  else if (b.t === 'chk') {
+    n = el('ul', 'chk todo');
+    const lis = b.i.map(([s, x]) => { const li = el('li'); li.append(el('span', 'mk ' + (s === 'ok' ? 'ok' : 'no'), s === 'ok' ? '做到' : '沒做到'), el('span', '', x)); n.appendChild(li); return li; });
+    anim = async () => { lis.forEach(li => li.style.visibility = 'hidden'); for (const li of lis) { await wait(450); if (my !== token) return; li.style.visibility = ''; li.classList.add('b'); } };
+  }
+  else if (b.t === 'perm') {
+    n = el('div', 'perm'); n.appendChild(el('div', 'h', '⚠ ' + b.h)); const tb = el('table');
+    b.r.forEach(([k, v]) => { const tr = el('tr'); tr.append(el('th', '', k), el('td', '', v)); tb.appendChild(tr); }); n.appendChild(tb);
+    const ops = el('div', 'ops'); b.o.forEach(o => ops.appendChild(el('span', '', o))); n.appendChild(ops);
+    n.appendChild(el('div', 'wt', '停下來，等你針對這一件回覆'));
+  }
+  else if (b.t === 'slide') {
+    n = el('div', 'slide'); const pg = el('div', 'pg'); pg.append(el('span', '', b.k), el('span', '', b.n)); n.appendChild(pg);
+    n.appendChild(el('h3', '', b.h)); const ul = el('ul'); b.l.forEach(x => ul.appendChild(el('li', '', x))); n.appendChild(ul);
+  }
+  else if (b.t === 'q') {
+    n = el('div', 'slide'); const pg = el('div', 'pg'); pg.append(el('span', '', '要你判斷'), el('span', '', b.n)); n.appendChild(pg);
+    n.appendChild(el('h3', '', b.h)); n.appendChild(el('div', 'why', b.why));
+    const os = el('div', 'opts'); const rows = b.o.map(([k, x, r, ph]) => { const o = el('div', 'opt'); o.appendChild(el('span', 'k', k)); if (ph) o.appendChild(el('span', 'ph')); o.appendChild(el('span', 'tx', x)); if (r) o.appendChild(el('span', 'rec', r)); o.appendChild(el('span', 'you', '你點了')); os.appendChild(o); return o; });
+    n.appendChild(os); const rp = el('div', 'reply', '怎麼回：' + b.rep); n.appendChild(rp);
+    rows[b.pick].classList.add('pick');
+    anim = async () => { rows[b.pick].classList.remove('pick'); await wait(1600); if (my !== token) return; rows[b.pick].classList.add('pick'); };
+  }
+  else if (b.t === 'hand') {
+    n = el('div', 'hand'); const a = el('div', 'col'); a.appendChild(el('div', 'h', b.f)); b.i.forEach(x => a.appendChild(el('li', '', x)));
+    const c = el('div', 'col to'); c.appendChild(el('div', 'h', '變成這一段的輸入')); c.appendChild(el('div', '', b.to));
+    n.append(a, el('div', 'ar'), c);
+    anim = async () => { c.style.visibility = 'hidden'; await wait(900); if (my !== token) return; c.style.visibility = ''; c.classList.add('b'); };
+  }
+  else if (b.t === 'out') {
+    n = el('div', 'out'); n.appendChild(el('div', 'h', b.h)); b.i.forEach(x => n.appendChild(el('li', '', x))); n.appendChild(el('div', 'to', b.to));
+  }
+  return [n, anim];
+}
+
+function renderPanel(){
+  const S = SEGS[seg]; $('ptitle').textContent = '背後運作｜' + S.name;
+  const box = $('steps'); box.innerHTML = '';
+  S.steps.forEach((x, i) => {
+    const b = el('button', 'stp' + (i < step ? ' past' : '') + (i === step ? ' cur' : ''));
+    b.append(el('span', 'n', String(i + 1).padStart(2, '0')), el('span', 'w', x.p.w));
+    const m = el('div', 'more');
+    [['用到', x.p.u], ['為什麼', x.p.y]].forEach(([k, v]) => { const p = el('p'); p.append(el('em', '', k), el('span', '', v)); m.appendChild(p); });
+    if (x.p.tb) { const t = el('table'); const hr = el('tr'); x.p.tb.h.forEach(h => hr.appendChild(el('th', '', h))); t.appendChild(hr);
+      x.p.tb.r.forEach(r => { const tr = el('tr'); r.forEach(c => tr.appendChild(el('td', '', c))); t.appendChild(tr); }); m.appendChild(t); }
+    b.appendChild(m);
+    b.onclick = () => go(seg, i, false);
+    box.appendChild(b);
+  });
+  const cur = box.children[step];
+  if (cur) { const prev = cur.previousElementSibling; box.scrollTop = Math.max(0, cur.offsetTop - box.offsetTop - 10 - (prev ? prev.offsetHeight + 6 : 0)); }
+}
+
+function renderBar(){
+  const bar = $('bar'); bar.innerHTML = '';
+  SEGS.forEach((S, i) => {
+    const g = el('div', 'bseg'); g.style.flexGrow = S.steps.length;
+    S.steps.forEach((_, j) => {
+      const t = el('button', 'tick'); t.title = S.name + ' ' + (j + 1);
+      if (i < seg || (i === seg && j < step)) t.classList.add('past');
+      if (i === seg && j === step) t.classList.add('cur');
+      t.onclick = () => go(i, j, false); g.appendChild(t);
+    });
+    bar.appendChild(g);
+  });
+  $('where').textContent = SEGS[seg].name + ' ' + (step + 1) + ' / ' + SEGS[seg].steps.length;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', +t.dataset.seg === seg));
+  document.querySelectorAll('.link').forEach(l => { const k = +l.dataset.link; l.classList.toggle('done', k < seg); });
+}
+
+async function render(animate){
+  const my = ++token;
+  const S = SEGS[seg], cur = S.steps[step], st = statusAt(seg, step);
+  renderSide(cur.s, st, animate ? cur.pop : null);
+  $('wintitle').textContent = SESS[cur.s].full;
+  $('cname').textContent = SESS[cur.s].full; $('crole').textContent = SESS[cur.s].role;
+  const cs = $('cst'); cs.textContent = st[cur.s]; cs.className = 'st' + (st[cur.s] === '等你' ? ' wait' : '');
+  renderPanel(); renderBar();
+  const flow = $('flow'); flow.innerHTML = '';
+  /* 同一段裡、同一個對話的前幾步先靜態放上；會議只留最後一頁簡報 */
+  let olds = [];
+  for (let j = 0; j < step; j++) if (S.steps[j].s === cur.s) olds.push(...S.steps[j].b);
+  if (cur.s === 'meet' && cur.b.some(b => b.t === 'slide' || b.t === 'q')) olds = olds.filter(b => b.t === 'ev');
+  olds.forEach(b => flow.appendChild(block(b, my)[0]));
+  const sc = $('scroll'); sc.scrollTop = sc.scrollHeight;
+  for (const b of cur.b) {
+    if (my !== token) return;
+    const [n, anim] = block(b, my);
+    if (animate && !RM) n.classList.add('b');
+    flow.appendChild(n); sc.scrollTop = sc.scrollHeight;
+    if (animate && !RM) { await anim(); sc.scrollTop = sc.scrollHeight; await wait(350); }
+  }
+  if (my !== token) return;
+  if (playing) {
+    const read = (cur.p.w + cur.p.u + cur.p.y).length;
+    await wait(1800 + read * 45);
+    if (my !== token || !playing) return;
+    advance();
+  }
+}
+
+function advance(){
+  const S = SEGS[seg];
+  if (step < S.steps.length - 1) { step++; render(true); }
+  else if (seg < SEGS.length - 1) {
+    const link = document.querySelector('.link[data-link="' + seg + '"]');
+    seg++; step = 0;
+    if (link && !RM) { link.classList.remove('flow'); void link.offsetWidth; link.classList.add('flow'); setTimeout(() => link.classList.remove('flow'), 1300); }
+    render(true);
+  }
+  else { setPlay(false); }
+}
+
+function go(sg, sp, animate){ seg = sg; step = sp; location.hash = (sg + 1) + '-' + (sp + 1); render(animate && !RM); }
+function setPlay(v){ playing = v; $('play').textContent = v ? '暫停' : '播放'; if (v) render(false).then(() => {}); }
+
+$('play').onclick = () => {
+  if (playing) { playing = false; $('play').textContent = '播放'; token++; return; }
+  const S = SEGS[seg];
+  if (seg === SEGS.length - 1 && step === S.steps.length - 1) { seg = 0; step = 0; }
+  playing = true; $('play').textContent = '暫停'; render(true);
+};
+$('next').onclick = () => { const was = playing; token++; playing = was; advanceManual(); };
+function advanceManual(){
+  const S = SEGS[seg];
+  if (step < S.steps.length - 1) step++;
+  else if (seg < SEGS.length - 1) { seg++; step = 0; const link = document.querySelector('.link[data-link="' + (seg - 1) + '"]'); if (link && !RM) { link.classList.remove('flow'); void link.offsetWidth; link.classList.add('flow'); } }
+  else return;
+  render(true);
+}
+$('prev').onclick = () => { if (step > 0) step--; else if (seg > 0) { seg--; step = SEGS[seg].steps.length - 1; } render(false); };
+$('replay').onclick = () => { step = 0; render(true); };
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { seg = +t.dataset.seg; step = 0; render(true); });
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => setSpeed(+b.dataset.sp));
+function setSpeed(v){ speed = v; document.querySelectorAll('[data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === v)); }
+$('fold').onclick = () => { const m = $('main'); m.classList.toggle('fold'); $('fold').textContent = m.classList.contains('fold') ? '背後運作' : '收起'; };
+document.addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowRight') $('next').click();
+  else if (e.key === 'ArrowLeft') $('prev').click();
+  else if (e.key === 'r' || e.key === 'R') $('replay').click();
+  else if (['1', '2', '3'].includes(e.key)) document.querySelector('.tab[data-seg="' + (+e.key - 1) + '"]').click();
+});
+
+setSpeed(1);
+const m = location.hash.match(/^#(\d)-(\d+)$/);
+if (m) { seg = Math.min(+m[1] - 1, 2); step = Math.min(+m[2] - 1, SEGS[seg].steps.length - 1); render(false); }
+else if (RM) render(false);
+else { playing = true; $('play').textContent = '暫停'; render(true); }
+</script>
+</body>
+</html>
